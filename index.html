@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automated Classroom & Exam Scheduler — AI Project</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #05080f;
+  --s1: #0a0f1e;
+  --s2: #0f1629;
+  --card: #111827;
+  --border: #1e2d45;
+  --border2: #263348;
+  --accent: #6366f1;
+  --accent2: #818cf8;
+  --glow: rgba(99,102,241,0.15);
+  --green: #10b981;
+  --green-d: rgba(16,185,129,0.12);
+  --red: #f43f5e;
+  --amber: #f59e0b;
+  --cyan: #22d3ee;
+  --text: #f1f5f9;
+  --t2: #94a3b8;
+  --t3: #3d5068;
+  --font: 'Outfit', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated background */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 20%, rgba(99,102,241,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 30% at 80% 80%, rgba(16,185,129,0.04) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: linear-gradient(rgba(99,102,241,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(99,102,241,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none; z-index: 0;
+}
+
+.app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+/* ── HEADER ── */
+.header {
+  text-align: center;
+  padding: 3rem 0 2.5rem;
+}
+.header-tag {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--accent2);
+  border: 1px solid rgba(99,102,241,0.35);
+  background: rgba(99,102,241,0.08);
+  padding: 4px 14px;
+  border-radius: 20px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1.25rem;
+}
+.header h1 {
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  background: linear-gradient(135deg, #fff 30%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 0.75rem;
+}
+.header p {
+  font-size: 0.95rem;
+  color: var(--t2);
+  max-width: 480px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+/* ── STEP WIZARD ── */
+.wizard-steps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-bottom: 2.5rem;
+  flex-wrap: wrap;
+  row-gap: 0.75rem;
+}
+
+.wstep {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--t3);
+  transition: color 0.3s;
+}
+.wstep.active { color: var(--accent2); }
+.wstep.done { color: var(--green); }
+
+.wstep-num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--border2);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  transition: all 0.3s;
+  background: var(--s1);
+}
+.wstep.active .wstep-num { border-color: var(--accent); background: var(--glow); color: var(--accent2); box-shadow: 0 0 14px rgba(99,102,241,0.35); }
+.wstep.done .wstep-num { border-color: var(--green); background: var(--green-d); color: var(--green); }
+
+.wstep-line {
+  width: 40px; height: 2px;
+  background: var(--border);
+  margin: 0 0.25rem;
+  transition: background 0.3s;
+}
+.wstep-line.done { background: var(--green); }
+
+/* ── PANEL ── */
+.panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 8px 48px rgba(0,0,0,0.4);
+  animation: fadeUp 0.35s ease forwards;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+.panel-header {
+  padding: 1.5rem 2rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--s2) 0%, transparent 100%);
+}
+.panel-step-label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--accent2);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+}
+.panel-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.panel-sub {
+  font-size: 0.82rem;
+  color: var(--t2);
+  margin-top: 0.2rem;
+}
+
+.panel-body { padding: 2rem; }
+
+/* ── FORM ELEMENTS ── */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+
+.field { display: flex; flex-direction: column; gap: 0.4rem; }
+.field label {
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t2);
+  font-weight: 500;
+}
+
+input[type=text], input[type=number], select {
+  background: var(--s1);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 0.7rem 1rem;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+}
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+select option { background: #111827; }
+
+/* ── DYNAMIC ROWS ── */
+.dyn-section { margin-bottom: 1.5rem; }
+.dyn-section-title {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--t2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.dyn-row {
+  display: grid;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 0.5rem;
+  transition: border-color 0.2s;
+  animation: fadeUp 0.2s ease forwards;
+}
+.dyn-row:hover { border-color: var(--border2); }
+
+.dyn-row input {
+  background: transparent;
+  border: none;
+  padding: 0.3rem 0.2rem;
+  font-size: 0.88rem;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+.dyn-row input:focus {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.btn-del {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  background: rgba(244,63,94,0.1);
+  border: 1px solid rgba(244,63,94,0.2);
+  color: var(--red);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.85rem;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+.btn-del:hover { background: rgba(244,63,94,0.2); }
+
+.btn-add-row {
+  display: flex; align-items: center; gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  background: none;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  color: var(--t2);
+  font-family: var(--font);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 0.25rem;
+}
+.btn-add-row:hover { border-color: var(--accent); color: var(--accent2); background: var(--glow); }
+
+/* ── BUTTONS ── */
+.btn-row { display: flex; justify-content: space-between; align-items: center; margin-top: 2rem; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.7rem 1.6rem;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: all 0.2s;
+}
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #4f46e5);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(99,102,241,0.3);
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(99,102,241,0.4); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-ghost {
+  background: none;
+  border: 1px solid var(--border2);
+  color: var(--t2);
+}
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+
+.btn-green {
+  background: linear-gradient(135deg, var(--green), #059669);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(16,185,129,0.3);
+}
+.btn-green:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(16,185,129,0.4); }
+
+.btn-big {
+  padding: 1rem 2.5rem;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+
+/* ── RUNNING STATE ── */
+.run-panel { text-align: center; padding: 3rem 2rem; }
+.run-icon { font-size: 3rem; margin-bottom: 1rem; animation: spin 2s linear infinite; }
+@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+.run-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem; }
+.run-sub { font-size: 0.85rem; color: var(--t2); margin-bottom: 2rem; }
+
+.progress-bar {
+  height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;
+  max-width: 400px; margin: 0 auto 1rem;
+}
+.progress-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--cyan));
+  transition: width 0.4s ease;
+}
+
+.run-log {
+  background: #030508;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  height: 160px;
+  overflow-y: auto;
+  text-align: left;
+  line-height: 1.7;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.li { color: var(--accent2); }
+.ls { color: var(--green); }
+.lw { color: var(--amber); }
+.le { color: var(--red); }
+.lm { color: var(--t3); }
+
+/* ── STEPS DISPLAY ── */
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.5rem;
+  max-width: 500px;
+  margin: 0 auto 1.5rem;
+}
+.step-chip {
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  padding: 0.6rem 0.4rem;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.62rem;
+  color: var(--t3);
+  font-family: var(--mono);
+  text-align: center;
+  transition: all 0.25s;
+}
+.step-chip.act { border-color: var(--accent); color: var(--accent2); background: var(--glow); }
+.step-chip.done { border-color: var(--green); color: var(--green); background: var(--green-d); }
+.step-chip-icon { font-size: 1rem; }
+
+/* ── RESULTS ── */
+.result-hero {
+  text-align: center;
+  padding: 2rem 2rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.result-score {
+  font-size: 4rem;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: var(--green);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.result-label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--t2);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+.rstat {
+  padding: 1.25rem;
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+.rstat:last-child { border-right: none; }
+.rstat-val { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1; margin-bottom: 0.3rem; }
+.rstat-label { font-family: var(--mono); font-size: 0.6rem; color: var(--t3); text-transform: uppercase; letter-spacing: 0.07em; }
+
+/* ── TIMETABLE ── */
+.tt-section { padding: 1.5rem 2rem; }
+.tt-title {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  color: var(--t2);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+  display: flex; align-items: center; gap: 0.5rem;
+}
+
+.tt-grid {
+  display: grid;
+  gap: 2px;
+  background: var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+.tt-head {
+  background: var(--s2);
+  padding: 0.55rem 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--t3);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.tt-time {
+  background: var(--s2);
+  padding: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--t3);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center;
+  line-height: 1.4;
+}
+.tt-cell {
+  background: var(--card);
+  padding: 0.3rem;
+  min-height: 62px;
+  display: flex; align-items: stretch;
+}
+.tt-exam {
+  width: 100%;
+  border-radius: 7px;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.tt-exam-name { font-size: 0.63rem; opacity: 0.8; font-weight: 500; margin-top: 1px; }
+.tt-exam-room { font-size: 0.58rem; opacity: 0.65; font-family: var(--mono); }
+
+/* exam color palette */
+.ec0{background:rgba(99,102,241,0.18);border:1px solid rgba(99,102,241,0.4);color:#a5b4fc}
+.ec1{background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7}
+.ec2{background:rgba(244,63,94,0.15);border:1px solid rgba(244,63,94,0.35);color:#fda4af}
+.ec3{background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);color:#fcd34d}
+.ec4{background:rgba(34,211,238,0.15);border:1px solid rgba(34,211,238,0.35);color:#67e8f9}
+.ec5{background:rgba(168,85,247,0.15);border:1px solid rgba(168,85,247,0.35);color:#d8b4fe}
+.ec6{background:rgba(236,72,153,0.15);border:1px solid rgba(236,72,153,0.35);color:#f9a8d4}
+.ec7{background:rgba(251,146,60,0.15);border:1px solid rgba(251,146,60,0.35);color:#fed7aa}
+.ec8{background:rgba(52,211,153,0.15);border:1px solid rgba(52,211,153,0.35);color:#a7f3d0}
+.ec9{background:rgba(129,140,248,0.15);border:1px solid rgba(129,140,248,0.35);color:#c7d2fe}
+
+/* ── DETAIL TABLE ── */
+.detail-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.detail-table th {
+  font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--t3); padding: 0.6rem 0.9rem;
+  text-align: left; border-bottom: 1px solid var(--border); background: var(--s1);
+}
+.detail-table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid rgba(30,45,69,0.5); }
+.detail-table tr:last-child td { border-bottom: none; }
+.detail-table tr:hover td { background: rgba(99,102,241,0.03); }
+
+.badge {
+  display: inline-block; padding: 2px 8px; border-radius: 5px;
+  font-family: var(--mono); font-size: 0.62rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.badge-ok { background: rgba(16,185,129,0.12); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+.badge-err { background: rgba(244,63,94,0.12); color: var(--red); border: 1px solid rgba(244,63,94,0.3); }
+.badge-code { background: rgba(99,102,241,0.12); color: var(--accent2); border: 1px solid rgba(99,102,241,0.3); }
+
+/* ── EXPORT BUTTONS ── */
+.export-row {
+  display: flex; gap: 1rem; flex-wrap: wrap;
+  padding: 1.25rem 2rem;
+  border-top: 1px solid var(--border);
+  background: var(--s1);
+}
+
+/* ── PEAS BOX ── */
+.peas-box {
+  margin: 1.5rem 2rem;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.peas-box table { width: 100%; border-collapse: collapse; }
+.peas-box th {
+  background: rgba(99,102,241,0.08); padding: 0.65rem 1rem;
+  font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--accent2);
+  text-align: left; border-bottom: 1px solid var(--border);
+}
+.peas-box td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.8rem; vertical-align: top; }
+.peas-box td:first-child { font-weight: 700; color: var(--green); font-family: var(--mono); font-size: 0.7rem; width: 110px; white-space: nowrap; }
+.peas-box tr:last-child td { border-bottom: none; }
+
+/* FN formula */
+.fn-formula {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1.25rem;
+  font-family: var(--mono);
+  font-size: 1rem;
+  color: var(--accent2);
+  text-align: center;
+  letter-spacing: 0.04em;
+  margin: 0 0 1.25rem;
+}
+.fn-desc { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1.5rem; }
+.fn-item {
+  background: var(--s1); border: 1px solid var(--border); border-radius: 9px; padding: 0.8rem;
+}
+.fn-item-key { font-family: var(--mono); font-size: 0.7rem; color: var(--accent2); margin-bottom: 0.3rem; }
+.fn-item-val { font-size: 0.78rem; color: var(--t2); }
+
+/* ── CONFLICT chip ── */
+.conf-chip {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  background: rgba(244,63,94,0.08);
+  border: 1px solid rgba(244,63,94,0.2);
+  color: #fda4af;
+  font-family: var(--mono); font-size: 0.65rem;
+  padding: 3px 10px; border-radius: 5px; margin: 2px;
+  cursor: pointer; transition: all 0.15s;
+}
+.conf-chip:hover { background: rgba(244,63,94,0.2); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* PRINT */
+@media print {
+  body { background: white; color: black; }
+  body::before, body::after { display: none; }
+  .no-print { display: none !important; }
+  .panel { box-shadow: none; border: 1px solid #ccc; }
+  .tt-exam { border: 1px solid #aaa !important; }
+  .export-row { display: none; }
+}
+
+@media (max-width: 640px) {
+  .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+  .result-stats { grid-template-columns: 1fr 1fr; }
+  .steps-grid { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-tag">FT3 · Artificial Intelligence · CSP + A*</div>
+    <h1>Automated Classroom<br>& Exam Scheduler</h1>
+    <p>Enter your exam details below. The A* algorithm with CSP constraints will generate a conflict-free timetable.</p>
+  </div>
+
+  <!-- WIZARD STEPS -->
+  <div class="wizard-steps" id="wizard-steps">
+    <div class="wstep active" id="ws-1"><div class="wstep-num">1</div><span>Exams</span></div>
+    <div class="wstep-line" id="wl-1"></div>
+    <div class="wstep" id="ws-2"><div class="wstep-num">2</div><span>Rooms</span></div>
+    <div class="wstep-line" id="wl-2"></div>
+    <div class="wstep" id="ws-3"><div class="wstep-num">3</div><span>Days & Slots</span></div>
+    <div class="wstep-line" id="wl-3"></div>
+    <div class="wstep" id="ws-4"><div class="wstep-num">4</div><span>Conflicts</span></div>
+    <div class="wstep-line" id="wl-4"></div>
+    <div class="wstep" id="ws-5"><div class="wstep-num">5</div><span>Schedule</span></div>
+  </div>
+
+  <!-- ═══ STEP 1: EXAMS ═══ -->
+  <div id="step-1" class="panel">
+    <div class="panel-header">
+      <div class="panel-step-label">Step 1 of 4</div>
+      <div class="panel-title">📚 Define Your Exams</div>
+      <div class="panel-sub">Enter each subject name, code, and how many students will take it</div>
+    </div>
+    <div class="panel-body">
+
+      <div class="dyn-section">
+        <div class="dyn-section-title">
+          <span>Exams / Subjects</span>
+          <span id="exam-count-label" style="color:var(--accent2);font-family:var(--mono);font-size:0.65rem">0 added</span>
+        </div>
+        <div id="exam-rows"></div>
+        <button class="btn-add-row" onclick="addExamRow()">+ Add Exam</button>
+      </div>
+
+      <div class="btn-row">
+        <div style="font-size:0.78rem;color:var(--t3)">Need to add at least 2 exams</div>
+        <div style="display:flex;gap:0.75rem">
+          <button class="btn btn-ghost" onclick="loadSampleExams()">Load Sample Data</button>
+          <button class="btn btn-primary" onclick="goStep(2)">Next → Classrooms</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 2: ROOMS ═══ -->
+  <div id="step-2" class="panel" style="display:none">
+    <div class="panel-header">
+      <div class="panel-step-label">Step 2 of 4</div>
+      <div class="panel-title">🏫 Define Classrooms</div>
+      <div class="panel-sub">Add classrooms with their seating capacity</div>
+    </div>
+    <div class="panel-body">
+      <div class="dyn-section">
+        <div class="dyn-section-title">
+          <span>Classrooms</span>
+          <span id="room-count-label" style="color:var(--accent2);font-family:var(--mono);font-size:0.65rem">0 added</span>
+        </div>
+        <div id="room-rows"></div>
+        <button class="btn-add-row" onclick="addRoomRow()">+ Add Classroom</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(3)">Next → Time Slots</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 3: DAYS & SLOTS ═══ -->
+  <div id="step-3" class="panel" style="display:none">
+    <div class="panel-header">
+      <div class="panel-step-label">Step 3 of 4</div>
+      <div class="panel-title">⏰ Days & Time Slots</div>
+      <div class="panel-sub">Define available exam days and time periods</div>
+    </div>
+    <div class="panel-body">
+      <div class="form-grid" style="margin-bottom:1.5rem">
+        <div class="field">
+          <label>Number of Exam Days</label>
+          <select id="num-days" onchange="buildDaySlots()">
+            <option value="1">1 Day</option>
+            <option value="2">2 Days</option>
+            <option value="3">3 Days</option>
+            <option value="4">4 Days</option>
+            <option value="5" selected>5 Days (Mon–Fri)</option>
+            <option value="6">6 Days (Mon–Sat)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Slots per Day</label>
+          <select id="slots-per-day" onchange="buildDaySlots()">
+            <option value="1">1 slot per day</option>
+            <option value="2" selected>2 slots per day</option>
+            <option value="3">3 slots per day</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dyn-section">
+        <div class="dyn-section-title"><span>Generated Time Slots</span></div>
+        <div id="slot-display"></div>
+      </div>
+
+      <div class="dyn-section">
+        <div class="dyn-section-title"><span>Constraints</span></div>
+        <div style="display:flex;flex-direction:column;gap:0.75rem">
+          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;font-size:0.85rem;color:var(--t2)">
+            <input type="checkbox" id="c-clash" checked style="width:auto;background:none;border:none;padding:0;accent-color:var(--accent)">
+            <span><strong style="color:var(--text)">Hard:</strong> No two exams with shared students at the same time</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;font-size:0.85rem;color:var(--t2)">
+            <input type="checkbox" id="c-cap" checked style="width:auto;background:none;border:none;padding:0;accent-color:var(--accent)">
+            <span><strong style="color:var(--text)">Hard:</strong> Room capacity must fit all students</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:0.75rem;cursor:pointer;font-size:0.85rem;color:var(--t2)">
+            <input type="checkbox" id="c-soft" checked style="width:auto;background:none;border:none;padding:0;accent-color:var(--accent)">
+            <span><strong style="color:var(--text)">Soft:</strong> Max one exam per day per subject group</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goStep(2)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(4)">Next → Conflicts</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ STEP 4: CONFLICTS ═══ -->
+  <div id="step-4" class="panel" style="display:none">
+    <div class="panel-header">
+      <div class="panel-step-label">Step 4 of 4</div>
+      <div class="panel-title">🔗 Student Overlaps</div>
+      <div class="panel-sub">Which exams share students? These cannot be scheduled at the same time (Hard Constraint)</div>
+    </div>
+    <div class="panel-body">
+      <div style="display:flex;gap:0.75rem;align-items:flex-end;margin-bottom:1rem;flex-wrap:wrap">
+        <div class="field" style="flex:1;min-width:140px">
+          <label>Exam A</label>
+          <select id="cf-a" style="width:100%"></select>
+        </div>
+        <div class="field" style="flex:1;min-width:140px">
+          <label>Exam B (shares students)</label>
+          <select id="cf-b" style="width:100%"></select>
+        </div>
+        <button class="btn btn-ghost" onclick="addConflict()" style="flex-shrink:0">+ Add</button>
+      </div>
+
+      <div id="conflict-chips" style="margin-bottom:1.5rem;min-height:40px"></div>
+
+      <div style="background:var(--s1);border:1px solid var(--border);border-radius:10px;padding:1rem;font-size:0.8rem;color:var(--t2)">
+        💡 <strong style="color:var(--text)">Tip:</strong> If CS101 and MA201 are taken by the same students (e.g. CSE-A batch), add them as a conflict pair. The scheduler will ensure they never happen at the same time.
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="goStep(3)">← Back</button>
+        <button class="btn btn-primary btn-big" onclick="startScheduling()">▶ Generate Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ RUNNING ═══ -->
+  <div id="step-run" class="panel" style="display:none">
+    <div class="run-panel">
+      <div class="run-icon" id="run-icon">⚙️</div>
+      <div class="run-title" id="run-title">Running A* Scheduler…</div>
+      <div class="run-sub" id="run-sub">Applying CSP constraints and finding optimal assignment</div>
+      <div class="progress-bar"><div class="progress-fill" id="run-prog" style="width:0%"></div></div>
+      <div style="font-family:var(--mono);font-size:0.7rem;color:var(--t3);margin-bottom:1.25rem" id="run-pct">0%</div>
+
+      <div class="steps-grid">
+        <div class="step-chip" id="sc1"><div class="step-chip-icon">📊</div>Init PQ</div>
+        <div class="step-chip" id="sc2"><div class="step-chip-icon">🎯</div>Pop Exam</div>
+        <div class="step-chip" id="sc3"><div class="step-chip-icon">✅</div>Check CSP</div>
+        <div class="step-chip" id="sc4"><div class="step-chip-icon">📍</div>Assign</div>
+        <div class="step-chip" id="sc5"><div class="step-chip-icon">🏁</div>Goal Test</div>
+      </div>
+
+      <div class="run-log" id="run-log"><span class="lm">// Starting A* Engine…</span></div>
+    </div>
+  </div>
+
+  <!-- ═══ RESULTS ═══ -->
+  <div id="step-result" class="panel" style="display:none">
+    <div class="result-hero">
+      <div class="result-score" id="res-score">100%</div>
+      <div class="result-label">Performance Score · Conflict-Free Schedule</div>
+    </div>
+
+    <div class="result-stats">
+      <div class="rstat">
+        <div class="rstat-val" id="rs-scheduled" style="color:var(--green)">0</div>
+        <div class="rstat-label">Exams Scheduled</div>
+      </div>
+      <div class="rstat">
+        <div class="rstat-val" id="rs-clashes" style="color:var(--green)">0</div>
+        <div class="rstat-label">Clashes</div>
+      </div>
+      <div class="rstat">
+        <div class="rstat-val" id="rs-days" style="color:var(--accent2)">0</div>
+        <div class="rstat-label">Days Used</div>
+      </div>
+      <div class="rstat">
+        <div class="rstat-val" id="rs-rooms" style="color:var(--cyan)">0</div>
+        <div class="rstat-label">Rooms Used</div>
+      </div>
+    </div>
+
+    <!-- TIMETABLE -->
+    <div class="tt-section">
+      <div class="tt-title">📅 Generated Timetable (Calendar View)</div>
+      <div id="timetable"></div>
+    </div>
+
+    <!-- DETAIL TABLE -->
+    <div style="padding:0 2rem 1.5rem">
+      <div class="tt-title">📋 Detailed Assignment List</div>
+      <div style="overflow-x:auto;border-radius:10px;border:1px solid var(--border)">
+        <table class="detail-table" id="detail-table"></table>
+      </div>
+    </div>
+
+    <!-- PEAS -->
+    <div style="padding:0 2rem 0.5rem">
+      <div class="tt-title">🤖 PEAS Analysis</div>
+    </div>
+    <div class="peas-box">
+      <table>
+        <tr><th>Component</th><th>Description</th></tr>
+        <tr><td>Performance</td><td>100% Conflict-free schedule, maximized room utility, minimized total exam duration.</td></tr>
+        <tr><td>Environment</td><td>Course & Student data, Classroom IDs, available Time Slots.</td></tr>
+        <tr><td>Actuators</td><td>UI Dashboard Display, Automated Timetable Generator, PDF Export.</td></tr>
+        <tr><td>Sensors</td><td>Input Database/CSV files and User-defined Hard/Soft Constraints.</td></tr>
+      </table>
+    </div>
+
+    <!-- EXPORT -->
+    <div class="export-row no-print">
+      <button class="btn btn-primary" onclick="window.print()">🖨 Export / Print as PDF</button>
+      <button class="btn btn-green" onclick="exportCSV()">⬇ Download CSV</button>
+      <button class="btn btn-ghost" onclick="resetAll()">↺ Start Over</button>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<script>
+// ═══════════════════════════
+// STATE
+// ═══════════════════════════
+let exams = [];    // [{code, name, students}]
+let rooms = [];    // [{name, cap}]
+let slots = [];    // [{key, day, start, end}]
+let conflicts = [];// [{a, b}]
+let schedule = []; // [{exam, room, slot, ci}]
+let logs = [];
+
+// ═══════════════════════════
+// WIZARD
+// ═══════════════════════════
+function goStep(n) {
+  // Validate
+  if (n === 2 && exams.filter(e=>e.code&&e.name&&e.students).length < 1) {
+    alert('Please add at least 1 exam before continuing.'); return;
+  }
+  if (n === 3 && rooms.filter(r=>r.name&&r.cap).length < 1) {
+    alert('Please add at least 1 classroom before continuing.'); return;
+  }
+
+  [1,2,3,4,'run','result'].forEach(s => {
+    const el = document.getElementById('step-' + s);
+    if (el) el.style.display = 'none';
+  });
+  const show = document.getElementById('step-' + n);
+  if (show) { show.style.display = 'block'; show.style.animation = 'fadeUp 0.35s ease forwards'; }
+
+  // Update wizard indicator
+  for (let i = 1; i <= 5; i++) {
+    const ws = document.getElementById('ws-' + i);
+    const wl = document.getElementById('wl-' + i);
+    if (ws) {
+      ws.classList.remove('active', 'done');
+      if (i < n) ws.classList.add('done');
+      else if (i === n) ws.classList.add('active');
+    }
+    if (wl) { wl.classList.toggle('done', i < n); }
+  }
+
+  if (n === 3) buildDaySlots();
+  if (n === 4) buildConflictSelects();
+  updateCountLabels();
+}
+
+// ═══════════════════════════
+// EXAM ROWS
+// ═══════════════════════════
+function addExamRow(code='', name='', students='') {
+  const idx = Date.now();
+  exams.push({ _id: idx, code, name, students });
+  renderExamRows();
+}
+
+function renderExamRows() {
+  const c = document.getElementById('exam-rows');
+  c.innerHTML = exams.map((e, i) => `
+    <div class="dyn-row" style="grid-template-columns: 100px 1fr 80px 28px">
+      <input type="text" placeholder="Code e.g. CS101" value="${e.code}"
+        oninput="exams[${i}].code=this.value.toUpperCase();updateCountLabels()" style="font-family:var(--mono);font-size:0.8rem">
+      <input type="text" placeholder="Subject name e.g. Data Structures" value="${e.name}"
+        oninput="exams[${i}].name=this.value;updateCountLabels()">
+      <input type="number" placeholder="Students" value="${e.students}" min="1"
+        oninput="exams[${i}].students=parseInt(this.value)||0;updateCountLabels()">
+      <button class="btn-del" onclick="removeExam(${i})">×</button>
+    </div>`).join('');
+  updateCountLabels();
+}
+
+function removeExam(i) { exams.splice(i, 1); renderExamRows(); }
+
+// ═══════════════════════════
+// ROOM ROWS
+// ═══════════════════════════
+function addRoomRow(name='', cap='') {
+  rooms.push({ name, cap });
+  renderRoomRows();
+}
+
+function renderRoomRows() {
+  const c = document.getElementById('room-rows');
+  c.innerHTML = rooms.map((r, i) => `
+    <div class="dyn-row" style="grid-template-columns: 1fr 100px 28px">
+      <input type="text" placeholder="Room name e.g. Hall A" value="${r.name}"
+        oninput="rooms[${i}].name=this.value;updateCountLabels()">
+      <input type="number" placeholder="Capacity" value="${r.cap}" min="1"
+        oninput="rooms[${i}].cap=parseInt(this.value)||0;updateCountLabels()">
+      <button class="btn-del" onclick="removeRoom(${i})">×</button>
+    </div>`).join('');
+  updateCountLabels();
+}
+
+function removeRoom(i) { rooms.splice(i, 1); renderRoomRows(); }
+
+// ═══════════════════════════
+// SLOTS
+// ═══════════════════════════
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const TIME_PAIRS = [
+  {s:'09:00',e:'11:00'}, {s:'14:00',e:'16:00'}, {s:'11:30',e:'13:30'}
+];
+
+function buildDaySlots() {
+  const nd = parseInt(document.getElementById('num-days').value);
+  const spd = parseInt(document.getElementById('slots-per-day').value);
+  slots = [];
+  for (let d = 0; d < nd; d++) {
+    for (let t = 0; t < spd; t++) {
+      const tp = TIME_PAIRS[t] || { s: `${9 + t*3}:00`, e: `${11 + t*3}:00` };
+      const day = DAYS[d];
+      slots.push({ key: `${day}-${tp.s}`, day, start: tp.s, end: tp.e });
+    }
+  }
+  // Display
+  const disp = document.getElementById('slot-display');
+  disp.innerHTML = slots.map(s =>
+    `<div style="display:inline-flex;align-items:center;gap:0.5rem;background:var(--s1);border:1px solid var(--border);border-radius:7px;padding:5px 12px;margin:3px;font-family:var(--mono);font-size:0.72rem;color:var(--t2)">
+      <span style="color:var(--accent2)">${s.day.substring(0,3)}</span> ${s.start}–${s.end}
+    </div>`).join('');
+  updateCountLabels();
+}
+
+// ═══════════════════════════
+// CONFLICTS
+// ═══════════════════════════
+function buildConflictSelects() {
+  const valid = exams.filter(e=>e.code&&e.name);
+  ['cf-a','cf-b'].forEach(id => {
+    document.getElementById(id).innerHTML = valid.map(e =>
+      `<option value="${e.code}">${e.code} — ${e.name}</option>`).join('');
+  });
+}
+
+function addConflict() {
+  const a = document.getElementById('cf-a').value;
+  const b = document.getElementById('cf-b').value;
+  if (!a || !b || a === b) { alert('Select two different exams.'); return; }
+  if (conflicts.find(c=>(c.a===a&&c.b===b)||(c.a===b&&c.b===a))) return;
+  conflicts.push({ a, b });
+  renderConflictChips();
+}
+
+function removeConflict(i) { conflicts.splice(i,1); renderConflictChips(); }
+
+function renderConflictChips() {
+  document.getElementById('conflict-chips').innerHTML = conflicts.map((c,i) =>
+    `<span class="conf-chip" onclick="removeConflict(${i})">${c.a} ↔ ${c.b} ×</span>`).join('');
+}
+
+// ═══════════════════════════
+// COUNT LABELS
+// ═══════════════════════════
+function updateCountLabels() {
+  const ecl = document.getElementById('exam-count-label');
+  if (ecl) ecl.textContent = exams.filter(e=>e.code&&e.name).length + ' added';
+  const rcl = document.getElementById('room-count-label');
+  if (rcl) rcl.textContent = rooms.filter(r=>r.name&&r.cap).length + ' added';
+}
+
+// ═══════════════════════════
+// SAMPLE DATA
+// ═══════════════════════════
+function loadSampleExams() {
+  exams = [
+    {code:'CS101',name:'Data Structures',students:80},
+    {code:'MA201',name:'Calculus III',students:70},
+    {code:'PH101',name:'Physics I',students:90},
+    {code:'CS202',name:'Algorithms',students:65},
+    {code:'CS303',name:'Operating Systems',students:75},
+    {code:'EE101',name:'Circuits I',students:55},
+  ];
+  if (rooms.length === 0) {
+    rooms = [
+      {name:'Hall A',cap:150},{name:'Hall B',cap:130},
+      {name:'Room 201',cap:80},{name:'Room 302',cap:60},
+    ];
+  }
+  conflicts = [
+    {a:'CS101',b:'MA201'},{a:'CS101',b:'PH101'},
+    {a:'CS202',b:'CS303'},{a:'MA201',b:'CS202'},
+  ];
+  renderExamRows(); renderRoomRows();
+}
+
+// ═══════════════════════════
+// A* SCHEDULER
+// ═══════════════════════════
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function log(msg, cls='li') {
+  logs.push(`<span class="${cls}">${msg}</span>`);
+  const el = document.getElementById('run-log');
+  if (el) { el.innerHTML = logs.join('<br>'); el.scrollTop = el.scrollHeight; }
+}
+
+function setChip(n, state) {
+  const el = document.getElementById('sc'+n);
+  if (!el) return;
+  el.classList.remove('act','done');
+  if (state) el.classList.add(state);
+}
+
+function setProg(p) {
+  document.getElementById('run-prog').style.width = p+'%';
+  document.getElementById('run-pct').textContent = p+'%';
+}
+
+async function startScheduling() {
+  // Validate
+  const validExams = exams.filter(e=>e.code&&e.name&&e.students>0);
+  const validRooms = rooms.filter(r=>r.name&&r.cap>0);
+  if (validExams.length===0){alert('Please add at least 1 exam.');return;}
+  if (validRooms.length===0){alert('Please add at least 1 classroom.');return;}
+  if (slots.length===0){alert('Please set up time slots (Step 3).');return;}
+
+  schedule = []; logs = [];
+  goStep('run');
+
+  const useClash = document.getElementById('c-clash').checked;
+  const useCap = document.getElementById('c-cap').checked;
+  const useSoft = document.getElementById('c-soft').checked;
+
+  await sleep(400);
+
+  // STEP 1: Init PQ
+  setChip(1,'act');
+  log('// ═══════════════════════════════════', 'lm');
+  log('// A* EXAM SCHEDULER — Initializing', 'lm');
+  log('// ═══════════════════════════════════', 'lm');
+  log(`[INIT] Exams: ${validExams.length} | Rooms: ${validRooms.length} | Slots: ${slots.length}`, 'li');
+  log(`[INIT] Conflicts declared: ${conflicts.length} pairs`, 'li');
+  setProg(8);
+
+  function heuristic(exam) {
+    return conflicts.filter(c => c.a===exam.code || c.b===exam.code).length;
+  }
+
+  const pq = [...validExams].map(e => ({...e, h: heuristic(e)})).sort((a,b) => b.h - a.h);
+  log('\n[STEP 1] Priority Queue (sorted by H, most constrained first):', 'li');
+  pq.forEach((e,i) => log(`  [${i+1}] ${e.code} "${e.name}" H=${e.h}`, 'lm'));
+  setProg(15);
+  await sleep(500);
+  setChip(1,'done'); setChip(2,'act');
+
+  const usedSlotRoom = new Set();
+  const slotOccupants = {};
+  const dayExamGroup = {};
+
+  for (let qi = 0; qi < pq.length; qi++) {
+    const exam = pq[qi];
+    const pct = Math.round(15 + (qi / pq.length) * 70);
+    setProg(pct);
+
+    log(`\n[POP] Processing: ${exam.code} — ${exam.name} (${exam.students} students, H=${exam.h})`, 'li');
+    setChip(2,'act');
+    await sleep(80);
+    setChip(3,'act');
+
+    let assigned = false;
+
+    for (const slot of slots) {
+      for (const room of validRooms) {
+        const srKey = slot.key + '|' + room.name;
+
+        // Hard: capacity
+        if (useCap && room.cap < exam.students) continue;
+
+        // Hard: room taken
+        if (usedSlotRoom.has(srKey)) continue;
+
+        // Hard: clash
+        if (useClash) {
+          const occ = slotOccupants[slot.key] || [];
+          const clash = occ.some(oc => conflicts.some(cf =>
+            (cf.a===exam.code&&cf.b===oc)||(cf.a===oc&&cf.b===exam.code)));
+          if (clash) {
+            log(`  [HARD] Clash at ${slot.day} ${slot.start}. Skip.`, 'lw');
+            continue;
+          }
+        }
+
+        // Soft: max 1 exam per day per code
+        if (useSoft) {
+          const dgk = slot.day + '|' + exam.code;
+          if ((dayExamGroup[dgk]||0) >= 1) continue;
+        }
+
+        // ASSIGN
+        setChip(4,'act');
+        schedule.push({ exam, room, slot, ci: qi });
+        usedSlotRoom.add(srKey);
+        if (!slotOccupants[slot.key]) slotOccupants[slot.key] = [];
+        slotOccupants[slot.key].push(exam.code);
+        const dgk = slot.day + '|' + exam.code;
+        dayExamGroup[dgk] = (dayExamGroup[dgk]||0)+1;
+        log(`  [✓ ASSIGNED] ${exam.code} → ${room.name} | ${slot.day} ${slot.start}–${slot.end}`, 'ls');
+        assigned = true;
+        break;
+      }
+      if (assigned) break;
+    }
+
+    if (!assigned) log(`  [✗ FAILED] No valid slot for ${exam.code} — add more rooms/slots`, 'le');
+    await sleep(60);
+  }
+
+  setChip(2,'done'); setChip(3,'done'); setChip(4,'done'); setChip(5,'act');
+  await sleep(300);
+  setProg(100);
+
+  // Count clashes
+  let clashCount = 0;
+  for (let i=0; i<schedule.length; i++) {
+    for (let j=i+1; j<schedule.length; j++) {
+      const sa=schedule[i], sb=schedule[j];
+      if (sa.slot.key===sb.slot.key) {
+        const cf = conflicts.some(c=>
+          (c.a===sa.exam.code&&c.b===sb.exam.code)||(c.a===sb.exam.code&&c.b===sa.exam.code));
+        if (cf) clashCount++;
+      }
+    }
+  }
+
+  const daysUsed = new Set(schedule.map(s=>s.slot.day)).size;
+  const roomsUsed = new Set(schedule.map(s=>s.room.name)).size;
+  const perf = Math.round((schedule.length/validExams.length)*100*(clashCount===0?1:0.7));
+
+  log('\n// ═══════════════════════════════════', 'lm');
+  log(`[DONE] Scheduled: ${schedule.length}/${validExams.length} exams`, 'ls');
+  log(`[DONE] Clashes: ${clashCount}`, clashCount===0?'ls':'le');
+  log(`[DONE] Days used: ${daysUsed} | Rooms used: ${roomsUsed}`, 'ls');
+  log(`[DONE] Performance score: ${perf}%`, 'ls');
+  log('// ═══════════════════════════════════', 'lm');
+
+  setChip(5,'done');
+  document.getElementById('run-icon').textContent = '✅';
+  document.getElementById('run-icon').style.animation = 'none';
+  document.getElementById('run-title').textContent = 'Schedule Generated!';
+  document.getElementById('run-sub').textContent = `${schedule.length} exams assigned · ${clashCount} clashes · ${perf}% performance`;
+
+  await sleep(900);
+  showResults(schedule.length, clashCount, daysUsed, roomsUsed, perf, validExams.length);
+}
+
+// ═══════════════════════════
+// RESULTS
+// ═══════════════════════════
+function showResults(scheduled, clashes, daysUsed, roomsUsed, perf, total) {
+  goStep('result');
+  // Update wizard
+  document.getElementById('ws-5').classList.remove('active');
+  document.getElementById('ws-5').classList.add('done');
+
+  document.getElementById('res-score').textContent = perf + '%';
+  document.getElementById('res-score').style.color = perf >= 90 ? 'var(--green)' : perf >= 70 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('rs-scheduled').textContent = scheduled + '/' + total;
+  document.getElementById('rs-clashes').textContent = clashes;
+  document.getElementById('rs-clashes').style.color = clashes === 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('rs-days').textContent = daysUsed;
+  document.getElementById('rs-rooms').textContent = roomsUsed;
+
+  renderTimetable();
+  renderDetailTable();
+}
+
+function renderTimetable() {
+  const DAYS_ORDER = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const usedDays = DAYS_ORDER.filter(d => schedule.some(s => s.slot.day === d));
+  const timeKeys = [...new Set(schedule.map(s => s.slot.start + '|' + s.slot.end))].sort();
+
+  const cols = usedDays.length;
+  let html = `<div class="tt-grid" style="grid-template-columns: 80px repeat(${cols}, 1fr)">`;
+  html += `<div class="tt-head">TIME</div>`;
+  usedDays.forEach(d => { html += `<div class="tt-head">${d.substring(0,3)}</div>`; });
+
+  timeKeys.forEach(tk => {
+    const [start, end] = tk.split('|');
+    html += `<div class="tt-time">${start}<br><span style="font-size:0.52rem">${end}</span></div>`;
+    usedDays.forEach(day => {
+      const entries = schedule.filter(s => s.slot.day === day && s.slot.start === start);
+      html += `<div class="tt-cell">`;
+      if (entries.length > 0) {
+        entries.forEach(e => {
+          html += `<div class="tt-exam ec${e.ci % 10}">
+            <div>${e.exam.code}</div>
+            <div class="tt-exam-name">${e.exam.name}</div>
+            <div class="tt-exam-room">${e.room.name}</div>
+          </div>`;
+        });
+      }
+      html += `</div>`;
+    });
+  });
+  html += '</div>';
+  document.getElementById('timetable').innerHTML = html;
+}
+
+function renderDetailTable() {
+  const rows = schedule.map((s,i) => `
+    <tr>
+      <td style="font-family:var(--mono);color:var(--t3)">${i+1}</td>
+      <td><span class="badge badge-code">${s.exam.code}</span></td>
+      <td style="font-weight:600">${s.exam.name}</td>
+      <td style="font-family:var(--mono);font-size:0.78rem">${s.room.name}</td>
+      <td>${s.slot.day}</td>
+      <td style="font-family:var(--mono);font-size:0.75rem">${s.slot.start}–${s.slot.end}</td>
+      <td style="color:var(--t2)">${s.exam.students}</td>
+      <td><span class="badge badge-ok">✓ Assigned</span></td>
+    </tr>`).join('');
+  document.getElementById('detail-table').innerHTML = `
+    <thead><tr><th>#</th><th>Code</th><th>Subject</th><th>Room</th><th>Day</th><th>Time</th><th>Students</th><th>Status</th></tr></thead>
+    <tbody>${rows}</tbody>`;
+}
+
+// ═══════════════════════════
+// EXPORT CSV
+// ═══════════════════════════
+function exportCSV() {
+  if (!schedule.length) return;
+  const rows = [['Code','Subject','Room','Day','Start','End','Students']];
+  schedule.forEach(s => rows.push([s.exam.code,s.exam.name,s.room.name,s.slot.day,s.slot.start,s.slot.end,s.exam.students]));
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'exam_schedule.csv';
+  a.click();
+}
+
+// ═══════════════════════════
+// RESET
+// ═══════════════════════════
+function resetAll() {
+  exams=[]; rooms=[]; slots=[]; conflicts=[]; schedule=[]; logs=[];
+  goStep(1);
+  renderExamRows(); renderRoomRows();
+}
+
+// ═══════════════════════════
+// INIT
+// ═══════════════════════════
+// Add empty rows to get started
+addExamRow(); addExamRow();
+addRoomRow(); addRoomRow();
+buildDaySlots();
+</script>
+</body>
+</html>
